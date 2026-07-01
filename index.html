@@ -31,7 +31,6 @@
                     <nav>
                         <a href="#home">Home</a>
                         <a href="#products">Shop</a>
-                        <a href="admin-enhanced.html">Admin</a>
                     </nav>
                     <div class="search-container">
                         <input type="text" id="searchInput" placeholder="Search jerseys, teams, equipment..." class="search-input">
@@ -61,7 +60,6 @@
                 <button class="back-btn mobile-back-btn" onclick="toggleMobileMenu()">← Back</button>
                 <a href="#home" onclick="toggleMobileMenu()">Home</a>
                 <a href="#products" onclick="toggleMobileMenu()">Shop</a>
-                <a href="#login.html" onclick="toggleMobileMenu()">Admin</a>
             </div>
         </div>
     </header>
@@ -94,10 +92,6 @@
                     <option value="">All Sports</option>
                     <option value="football">Football</option>
                     <option value="basketball">Basketball</option>
-                    <option value="nfl">NFL</option>
-                    <option value="mlb">MLB</option>
-                    <option value="nhl">NHL</option>
-                    <option value="cricket">Cricket</option>
                     <option value="rugby">Rugby</option>
                 </select>
             </div>
@@ -111,10 +105,6 @@
                     <option value="Serie A">Serie A</option>
                     <option value="Bundesliga">Bundesliga</option>
                     <option value="Ligue 1">Ligue 1</option>
-                    <option value="NBA">NBA</option>
-                    <option value="NFL">NFL</option>
-                    <option value="MLB">MLB</option>
-                    <option value="NHL">NHL</option>
                 </select>
             </div>
             <div class="filter-group">
@@ -485,11 +475,66 @@
                 <div class="payment-section">
                     <h3>Payment Method</h3>
                     
-                    <p style="color: rgba(255, 255, 255, 0.6); text-align: center; padding: 20px;">
-<path d="M8 12 L8 12.01" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
-                            <path d="M16 12 L16 12.01" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
-                        Payment integration removed. Contact us for manual payment options.
-                    </p>
+                    <div class="payment-methods">
+                        <label class="payment-method">
+                            <input type="radio" name="paymentMethod" value="mpesa" checked>
+                            <span class="payment-label">
+                                <span class="payment-icon">📱</span>
+                                <span>M-Pesa</span>
+                                <small style="color: rgba(255, 255, 255, 0.5); font-size: 0.75rem;">Instant Payment</small>
+                            </span>
+                        </label>
+                        <label class="payment-method">
+                            <input type="radio" name="paymentMethod" value="cod">
+                            <span class="payment-label">
+                                <span class="payment-icon">💵</span>
+                                <span>Cash on Delivery</span>
+                                <small style="color: rgba(255, 255, 255, 0.5); font-size: 0.75rem;">Pay on Delivery</small>
+                            </span>
+                        </label>
+                    </div>
+                    
+                    <div id="mpesaPaymentSection" class="mpesa-section">
+                        <div class="form-group">
+                            <input type="tel" id="mpesaPhone" placeholder="M-Pesa Phone Number" required>
+                        </div>
+                        
+                        <div class="payment-breakdown">
+                            <div class="breakdown-row">
+                                <span>Subtotal:</span>
+                                <span id="mpesaSubtotal">KSH 0</span>
+                            </div>
+                            <div class="breakdown-row">
+                                <span>Shipping:</span>
+                                <span id="mpesaShipping">KSH 0</span>
+                            </div>
+                            <div class="breakdown-row">
+                                <span>Tax (16%):</span>
+                                <span id="mpesaTax">KSH 0</span>
+                            </div>
+                            <div class="breakdown-row total">
+                                <span>Total:</span>
+                                <span id="mpesaTotal">KSH 0</span>
+                            </div>
+                        </div>
+                        
+                        <button class="mpesa-pay-btn" id="mpesaPayBtn" onclick="initiateMpesaPayment()">
+                            Pay Now
+                        </button>
+                        
+                        <div id="mpesaStatus" class="mpesa-status"></div>
+                        
+                        <div id="paymentConfirmation" class="payment-confirmation" style="display: none;">
+                            <div class="success-tick">✓</div>
+                            <h4>Payment Successful!</h4>
+                        </div>
+                    </div>
+                    
+                    <div id="codPaymentSection" class="cod-section" style="display: none;">
+                        <button class="place-order-btn" id="placeOrderBtn" onclick="placeOrder()">
+                            Place Order - Cash on Delivery
+                        </button>
+                    </div>
                 </div>
             </div>
             
@@ -522,11 +567,14 @@
                     
                     <div class="product-options">
                         <div class="size-options" id="sizeOptions">
+                            <button class="size-btn" data-size="XS">XS</button>
                             <button class="size-btn" data-size="S">S</button>
                             <button class="size-btn active" data-size="M">M</button>
                             <button class="size-btn" data-size="L">L</button>
                             <button class="size-btn" data-size="XL">XL</button>
                             <button class="size-btn" data-size="XXL">XXL</button>
+                            <button class="size-btn" data-size="3XL">3XL</button>
+                            <button class="size-btn" data-size="4XL">4XL</button>
                         </div>
                         
                         <div class="quantity-selector">

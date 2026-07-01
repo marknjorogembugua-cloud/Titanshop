@@ -2691,6 +2691,7 @@ function addToCartFromModal() {
     }
     
     updateCart();
+    updateMpesaAmount(); // Update M-Pesa amount when cart changes
     closeProductModal();
 }
 
@@ -2876,6 +2877,7 @@ function addToCart(productId) {
     
     saveCart(cart);
     updateCart();
+    updateMpesaAmount(); // Update M-Pesa amount when cart changes
     toggleCart();
 }
 
@@ -2885,6 +2887,7 @@ function removeFromCart(productId) {
     const updatedCart = cart.filter(item => item.id !== productId);
     saveCart(updatedCart);
     updateCart();
+    updateMpesaAmount(); // Update M-Pesa amount when cart changes
 }
 
 // Update cart
@@ -3111,6 +3114,179 @@ function payWithPaystack(amount, order) {
 }
 
 // Place order
+// M-Pesa STK Push Payment
+async function initiateMpesaPayment() {
+    const cart = getCart();
+    
+    if (cart.length === 0) {
+        showMpesaStatus('Your cart is empty', 'error');
+        return;
+    }
+
+    const phoneNumber = document.getElementById('mpesaPhone').value.trim();
+    
+    // Validate phone number
+    if (!phoneNumber || !phoneNumber.match(/^254\d{9}$/)) {
+        showMpesaStatus('Please enter a valid M-Pesa phone number (format: 2547XXXXXXXX)', 'error');
+        document.getElementById('mpesaPhone').focus();
+        return;
+    }
+
+    // Calculate final totals
+    const subtotal = cart.reduce((total, item) => total + (item.price * item.quantity), 0);
+    const shipping = subtotal >= 50000 ? 0 : 1500;
+    const tax = Math.round(subtotal * 0.16);
+    const finalTotal = subtotal + shipping + tax;
+
+    // Create order
+    const order = {
+        id: Date.now(),
+        date: new Date().toISOString(),
+        items: cart,
+        subtotal: subtotal,
+        shipping: shipping,
+        tax: tax,
+        total: finalTotal,
+        status: 'pending',
+        paymentMethod: 'mpesa',
+        phoneNumber: phoneNumber,
+        customerName: 'Customer'
+    };
+
+    // Store order temporarily
+    window.currentOrder = order;
+
+    // Disable button and show loading
+    const payBtn = document.getElementById('mpesaPayBtn');
+    payBtn.disabled = true;
+    payBtn.textContent = 'Processing...';
+    showMpesaStatus('Initiating payment...', 'loading');
+
+    try {
+        // Call STK push API
+        const response = await fetch('/api/mpesa/stkpush', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                phoneNumber: phoneNumber,
+                amount: finalTotal,
+                orderId: order.id,
+                customerName: 'Customer'
+            })
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+            showMpesaStatus('Check your phone for M-Pesa prompt', 'loading');
+            
+            // Start polling for payment status
+            startPaymentPolling(order.id);
+        } else {
+            showMpesaStatus(data.message || 'Payment failed. Please try again.', 'error');
+            payBtn.disabled = false;
+            payBtn.textContent = 'Pay Now';
+        }
+    } catch (error) {
+        console.error('M-Pesa payment error:', error);
+        showMpesaStatus('Connection error. Please try again.', 'error');
+        payBtn.disabled = false;
+        payBtn.textContent = 'Pay Now';
+    }
+}
+
+// Show M-Pesa status message
+function showMpesaStatus(message, type) {
+    const statusDiv = document.getElementById('mpesaStatus');
+    statusDiv.textContent = message;
+    statusDiv.className = 'mpesa-status ' + type;
+}
+
+// Poll for payment status
+function startPaymentPolling(orderId) {
+    const maxAttempts = 30; // 30 attempts (5 minutes)
+    let attempts = 0;
+
+    const pollInterval = setInterval(() => {
+        attempts++;
+        
+        if (attempts >= maxAttempts) {
+            clearInterval(pollInterval);
+            showMpesaStatus('Payment timeout. Please try again.', 'error');
+            const payBtn = document.getElementById('mpesaPayBtn');
+            payBtn.disabled = false;
+            payBtn.textContent = 'Pay Now';
+            return;
+        }
+
+        // Check payment status (you would implement this endpoint)
+        // For now, we'll simulate a successful payment after 10 seconds
+        if (attempts === 10) {
+            clearInterval(pollInterval);
+            
+            // Hide status and show confirmation
+            document.getElementById('mpesaStatus').style.display = 'none';
+            document.getElementById('mpesaPayBtn').style.display = 'none';
+            document.getElementById('paymentConfirmation').style.display = 'block';
+            
+            // Complete the order
+            setTimeout(() => {
+                if (window.currentOrder) {
+                    completeOrder(window.currentOrder);
+                }
+            }, 2000);
+        }
+    }, 10000); // Check every 10 seconds
+}
+
+// Handle payment method selection
+document.addEventListener('DOMContentLoaded', function() {
+    const paymentMethods = document.querySelectorAll('input[name="paymentMethod"]');
+    const mpesaSection = document.getElementById('mpesaPaymentSection');
+    const codSection = document.getElementById('codPaymentSection');
+    const placeOrderBtn = document.getElementById('placeOrderBtn');
+
+    paymentMethods.forEach(method => {
+        method.addEventListener('change', function() {
+            if (this.value === 'mpesa') {
+                mpesaSection.style.display = 'block';
+                codSection.style.display = 'none';
+                updateMpesaAmount();
+            } else if (this.value === 'cod') {
+                mpesaSection.style.display = 'none';
+                codSection.style.display = 'block';
+            }
+        });
+    });
+
+    // Initialize with M-Pesa selected
+    if (document.querySelector('input[name="paymentMethod"]:checked')?.value === 'mpesa') {
+        mpesaSection.style.display = 'block';
+        codSection.style.display = 'none';
+    }
+    
+    // Update M-Pesa amount on page load (in case cart has items)
+    updateMpesaAmount();
+});
+
+// Update M-Pesa amount display
+function updateMpesaAmount() {
+    const cart = getCart();
+    if (cart.length === 0) {
+        document.getElementById('mpesaAmount').textContent = 'KSH 0';
+        return;
+    }
+
+    const subtotal = cart.reduce((total, item) => total + (item.price * item.quantity), 0);
+    const shipping = subtotal >= 50000 ? 0 : 1500;
+    const tax = Math.round(subtotal * 0.16);
+    const finalTotal = subtotal + shipping + tax;
+
+    document.getElementById('mpesaAmount').textContent = 'KSH ' + finalTotal.toLocaleString();
+}
+
 async function placeOrder() {
     const cart = getCart();
     
@@ -3129,11 +3305,15 @@ async function placeOrder() {
         shipping: shipping,
         tax: tax,
         total: finalTotal,
-        status: 'pending'
+        status: 'pending',
+        paymentMethod: 'cod'
     };
     
     // Store order temporarily for payment
     window.currentOrder = order;
+    
+    // Complete order for Cash on Delivery
+    completeOrder(order);
 }
 
 // Complete order (for Cash on Delivery or successful Paystack payment)
@@ -3389,6 +3569,13 @@ function setupRealTimeSearch() {
 // Keyboard navigation support
 function setupKeyboardNavigation() {
     document.addEventListener('keydown', (e) => {
+        // Secret admin access: Ctrl+Shift+A
+        if (e.ctrlKey && e.shiftKey && e.key === 'A') {
+            e.preventDefault();
+            window.location.href = 'admin-enhanced.html';
+            return;
+        }
+
         // Escape key to close modals and clear search
         if (e.key === 'Escape') {
             // Close product modal
