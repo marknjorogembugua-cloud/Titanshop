@@ -3275,7 +3275,10 @@ document.addEventListener('DOMContentLoaded', function() {
 function updateMpesaAmount() {
     const cart = getCart();
     if (cart.length === 0) {
-        document.getElementById('mpesaAmount').textContent = 'KSH 0';
+        document.getElementById('mpesaSubtotal').textContent = 'KSH 0';
+        document.getElementById('mpesaShipping').textContent = 'KSH 0';
+        document.getElementById('mpesaTax').textContent = 'KSH 0';
+        document.getElementById('mpesaTotal').textContent = 'KSH 0';
         return;
     }
 
@@ -3284,7 +3287,10 @@ function updateMpesaAmount() {
     const tax = Math.round(subtotal * 0.16);
     const finalTotal = subtotal + shipping + tax;
 
-    document.getElementById('mpesaAmount').textContent = 'KSH ' + finalTotal.toLocaleString();
+    document.getElementById('mpesaSubtotal').textContent = 'KSH ' + subtotal.toLocaleString();
+    document.getElementById('mpesaShipping').textContent = shipping === 0 ? 'FREE' : 'KSH ' + shipping.toLocaleString();
+    document.getElementById('mpesaTax').textContent = 'KSH ' + tax.toLocaleString();
+    document.getElementById('mpesaTotal').textContent = 'KSH ' + finalTotal.toLocaleString();
 }
 
 async function placeOrder() {
